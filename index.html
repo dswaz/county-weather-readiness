@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=5.0" />
+    <title>Weather Situational Awareness</title>
+    <link rel="icon" href="data:;base64,=" />
+    <!-- ArcGIS Maps SDK for JavaScript 5.2: one script loads the Core API, Map components and Calcite.
+         To host the SDK on your own server (no internet), see README "Disconnected deployment". -->
+    <script type="module" src="https://js.arcgis.com/5.2/"></script>
+    <link rel="stylesheet" href="./css/app.css" />
+  </head>
+
+  <body class="calcite-mode-auto">
+    <calcite-shell>
+      <calcite-navigation slot="header">
+        <calcite-navigation-logo id="app-title" slot="logo" heading-level="1" icon="partly-cloudy" heading="Weather Situational Awareness" description="Electric · Water · Flood · Roads"></calcite-navigation-logo>
+        <div slot="content-end" class="header-tools">
+          <calcite-label layout="inline" scale="s" class="county-label">
+            County
+            <calcite-select id="county-select" scale="s" label="County"><calcite-option value="53011" selected>Clark</calcite-option></calcite-select>
+          </calcite-label>
+          <calcite-chip id="updated-chip" scale="s" icon="clock" label="Last update">Loading…</calcite-chip>
+          <calcite-action id="refresh" icon="refresh" text="Refresh now"></calcite-action>
+          <calcite-action id="theme" icon="moon" text="Dark mode"></calcite-action>
+          <calcite-action id="signin" icon="sign-in" text="Sign in" text-enabled hidden></calcite-action>
+        </div>
+      </calcite-navigation>
+
+      <calcite-shell-panel id="start-panel" slot="panel-start" resizable>
+        <calcite-action-bar slot="action-bar" expand-toggle-disabled>
+          <calcite-action data-panel="briefing" icon="dashboard" text="Readiness"></calcite-action>
+          <calcite-action data-panel="alerts" icon="bell" text="Alerts"></calcite-action>
+          <calcite-action data-panel="weather" icon="partly-cloudy" text="Weather"></calcite-action>
+          <calcite-action data-panel="cameras" icon="video-web" text="Cameras"></calcite-action>
+          <calcite-action data-panel="location" icon="pin" text="Map Details"></calcite-action>
+          <calcite-action data-panel="exposure" icon="utility-network" text="Asset Exposure"></calcite-action>
+          <calcite-action data-panel="layers" icon="layers" text="Layers"></calcite-action>
+          <calcite-action data-panel="legend" icon="legend" text="Legend"></calcite-action>
+          <calcite-action data-panel="sources" icon="information" text="Data Sources" slot="actions-end"></calcite-action>
+        </calcite-action-bar>
+
+        <!-- Readiness briefing -->
+        <calcite-panel id="briefing-panel" data-panel="briefing" heading="Readiness briefing">
+          <calcite-action slot="header-actions-end" id="copy-briefing" icon="copy-to-clipboard" text="Copy briefing for email or Teams"></calcite-action>
+          <div class="panel-pad">
+            <div class="risk-grid" id="risk-grid" aria-live="polite">Loading readiness assessments…</div>
+            <calcite-notice id="briefing-errors" kind="warning" icon="exclamation-mark-triangle" scale="s" width="full">
+              <div slot="title">Some sources did not respond</div>
+              <div slot="message"></div>
+            </calcite-notice>
+          </div>
+          <calcite-block id="block-electric" heading="Electric Risk" expanded>
+            <ul class="reason-list"></ul>
+          </calcite-block>
+          <calcite-block id="block-heat" heading="Heat" expanded>
+            <ul class="reason-list"></ul>
+          </calcite-block>
+          <calcite-block id="block-flood" heading="Flood">
+            <ul class="reason-list"></ul>
+          </calcite-block>
+          <calcite-block id="block-winter" heading="Winter & Cold">
+            <ul class="reason-list"></ul>
+          </calcite-block>
+          <div class="panel-pad">
+            <p class="muted" id="updated-text"></p>
+            <p class="muted">Ratings are rule-based screening aids built from official forecasts. Thresholds are set in <code>js/config.js</code>. Always confirm with NWS products and your operating procedures.</p>
+          </div>
+        </calcite-panel>
+
+        <!-- Alerts -->
+        <calcite-panel id="alerts-panel" data-panel="alerts" heading="NWS alerts" closed hidden>
+          <calcite-list id="alert-list" label="Active NWS alerts" selection-mode="none"></calcite-list>
+          <div class="panel-pad" id="alerts-empty" hidden>
+            <calcite-notice id="alerts-empty-notice" kind="success" icon width="full">
+              <div slot="message">No active NWS watches, warnings or advisories for this county.</div>
+            </calcite-notice>
+          </div>
+        </calcite-panel>
+
+        <calcite-panel id="weather-panel" data-panel="weather" heading="Weather" closed hidden>
+          <calcite-block heading="Future Radar" expanded>
+            <p class="small">NOAA HRRR simulated reflectivity · Up to 12 hours ahead</p>
+            <calcite-button id="radar-load" icon-start="layer" scale="s">Load Future Radar</calcite-button>
+            <p id="radar-status" role="status"></p>
+            <div id="radar-controls" hidden>
+              <label for="radar-step">Forecast Time</label>
+              <input id="radar-step" type="range" min="0" max="0" value="0" />
+              <calcite-button id="radar-play" icon-start="play" scale="s">Play</calcite-button>
+            </div>
+          </calcite-block>
+          <calcite-block heading="7-Day High &amp; Low Temperature" expanded>
+            <div id="chart-temp">Loading temperature forecast…</div>
+          </calcite-block>
+          <calcite-block heading="7-Day Peak Wind Gust (mph)" expanded>
+            <div id="chart-gust">Loading wind forecast…</div>
+          </calcite-block>
+          <calcite-block heading="NWS Forecast Text" expanded>
+            <p id="forecast-status" role="status">Loading NWS forecast…</p>
+            <calcite-list id="forecast-list" label="NWS forecast periods" selection-mode="none"></calcite-list>
+          </calcite-block>
+        </calcite-panel>
+
+        <!-- Cameras -->
+        <calcite-panel id="cameras-panel" data-panel="cameras" heading="WSDOT Highway Cameras" closed hidden>
+          <div class="panel-pad">
+            <p class="small" id="camera-status"></p>
+            <div class="cam-grid" id="camera-grid"></div>
+          </div>
+        </calcite-panel>
+
+        <calcite-panel id="location-panel" data-panel="location" heading="Map Details" closed hidden>
+          <div class="panel-pad">
+            <p id="identify-status" role="status">Select a location on the map to see details from visible layers.</p>
+            <div id="identify-results"></div>
+          </div>
+        </calcite-panel>
+
+        <!-- Asset exposure -->
+        <calcite-panel data-panel="exposure" heading="Asset Exposure" description="Your layers inside current hazard areas" closed hidden>
+          <div class="panel-pad" id="exposure-body"></div>
+        </calcite-panel>
+
+        <!-- Layers & legend (Map components, connected to the map by id) -->
+        <calcite-panel data-panel="layers" heading="Layers" closed hidden>
+          <div class="panel-pad">
+            <calcite-label>
+              Basemap
+              <calcite-select id="basemap-select" label="Basemap">
+                <calcite-option value="configured" selected>Portal Basemap</calcite-option>
+                <calcite-option value="navigation">Navigation</calcite-option>
+                <calcite-option value="imagery">Hybrid Imagery</calcite-option>
+              </calcite-select>
+            </calcite-label>
+            <calcite-label>
+              Weather View
+              <calcite-select id="weather-view" label="Weather View">
+                <calcite-option value="custom" selected>Custom Layers</calcite-option>
+                <calcite-option value="temperature">Temperature &amp; Outlook</calcite-option>
+                <calcite-option value="rain">Radar &amp; River Gauges</calcite-option>
+                <calcite-option value="fire">Fire &amp; Smoke</calcite-option>
+                <calcite-option value="winter">Winter &amp; Roads</calcite-option>
+              </calcite-select>
+            </calcite-label>
+          </div>
+          <arcgis-layer-list reference-element="map" show-filter visibility-appearance="checkbox"></arcgis-layer-list>
+        </calcite-panel>
+        <calcite-panel data-panel="legend" heading="Legend" closed hidden>
+          <arcgis-legend reference-element="map"></arcgis-legend>
+        </calcite-panel>
+
+        <!-- Sources -->
+        <calcite-panel data-panel="sources" heading="Data Sources" closed hidden>
+          <div class="panel-pad">
+            <p class="small">All data comes live from official public services. No keys are required. Your own layers come from your ArcGIS Enterprise portal.</p>
+            <dl class="sources" id="source-list"></dl>
+          </div>
+        </calcite-panel>
+      </calcite-shell-panel>
+
+      <arcgis-map id="map" center="-122.48,45.78" zoom="9" popup-disabled>
+        <arcgis-zoom slot="top-left"></arcgis-zoom>
+        <arcgis-home slot="top-left"></arcgis-home>
+        <arcgis-search popup-disabled slot="top-right"></arcgis-search>
+        <arcgis-scale-bar slot="bottom-right" unit="imperial"></arcgis-scale-bar>
+      </arcgis-map>
+
+      <calcite-dialog id="dialog" slot="dialogs" modal width="m" heading="">
+        <div id="dialog-body"></div>
+      </calcite-dialog>
+
+      <calcite-alert id="toast" slot="alerts" auto-close auto-close-duration="medium" placement="bottom" icon label="Notice">
+        <div slot="message"></div>
+      </calcite-alert>
+    </calcite-shell>
+
+
+    <script type="module" src="./js/app.js"></script>
+  </body>
+</html>
