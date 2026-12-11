@@ -14,7 +14,7 @@
   <body class="calcite-mode-auto">
     <calcite-shell>
       <calcite-navigation slot="header">
-        <calcite-navigation-logo id="app-title" slot="logo" heading-level="1" icon="partly-cloudy" heading="Weather Situational Awareness" description="Electric · Water · Flood · Roads"></calcite-navigation-logo>
+        <calcite-navigation-logo id="app-title" slot="logo" heading-level="1" icon="partly-cloudy" heading="Weather Situational Awareness"></calcite-navigation-logo>
         <div slot="content-end" class="header-tools">
           <calcite-label layout="inline" scale="s" class="county-label">
             County
@@ -64,6 +64,7 @@
           </calcite-block>
           <div class="panel-pad">
             <p class="muted" id="updated-text"></p>
+            <p class="muted">Forecast windows: 7 days for temperature and HeatRisk. 72 hours for wind gusts, low humidity, thunder, ice, snow, and rain. Alerts, fire outlooks, and river gauges follow their source periods.</p>
             <p class="muted">Ratings are rule-based screening aids built from official forecasts. Thresholds are set in <code>js/config.js</code>. Always confirm with NWS products and your operating procedures.</p>
           </div>
         </calcite-panel>
@@ -95,7 +96,7 @@
           <calcite-block heading="7-Day Peak Wind Gust (mph)" expanded>
             <div id="chart-gust">Loading wind forecast…</div>
           </calcite-block>
-          <calcite-block heading="NWS Forecast Text" expanded>
+          <calcite-block heading="NWS Forecast" expanded>
             <p id="forecast-status" role="status">Loading NWS forecast…</p>
             <calcite-list id="forecast-list" label="NWS forecast periods" selection-mode="none"></calcite-list>
           </calcite-block>
@@ -136,7 +137,6 @@
               Weather View
               <calcite-select id="weather-view" label="Weather View">
                 <calcite-option value="custom" selected>Custom Layers</calcite-option>
-                <calcite-option value="temperature">Temperature &amp; Outlook</calcite-option>
                 <calcite-option value="rain">Radar &amp; River Gauges</calcite-option>
                 <calcite-option value="fire">Fire &amp; Smoke</calcite-option>
                 <calcite-option value="winter">Winter &amp; Roads</calcite-option>

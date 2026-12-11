@@ -123,7 +123,6 @@ async function buildMap() {
 }
 
 const weatherViews = {
-  temperature: ["cpcTemp"],
   rain: ["radar", "gauges", "gaugesFcst"],
   fire: ["fireDay1", "fireDay2", "dnrDanger", "incidents", "perimeters", "airnow"],
   winter: ["radar", "cpcTemp", "stations", "passes", "closures", "alertLines", "alertPoints"],
@@ -159,7 +158,7 @@ function setupMapControls(map) {
   });
 
   const weatherView = $("#weather-view");
-  const managedKeys = [...new Set([...Object.values(weatherViews).flat(), "femaCounty", "femaOfficial"])];
+  const managedKeys = [...new Set([...Object.values(weatherViews).flat(), "cpcTemp", "femaCounty", "femaOfficial"])];
   let savedVisibility;
   weatherView.addEventListener("calciteSelectChange", () => {
     const selected = weatherViews[weatherView.value];
@@ -822,7 +821,18 @@ async function loadForecastText(county) {
     list.replaceChildren(...periods.slice(0, 14).map((period) => {
       const item = document.createElement("calcite-list-item");
       item.label = period.name;
-      item.description = period.detailedForecast || period.shortForecast;
+      item.description = period.shortForecast;
+      if (period.icon) {
+        const icon = document.createElement("img");
+        icon.alt = "";
+        icon.width = 36;
+        icon.height = 36;
+        icon.slot = "content-start";
+        icon.className = "fc-icon";
+        icon.addEventListener("error", () => icon.remove(), { once: true });
+        icon.src = period.icon;
+        item.append(icon);
+      }
       const temperature = document.createElement("span");
       temperature.slot = "content-end";
       temperature.className = "fc-temp";
@@ -833,7 +843,7 @@ async function loadForecastText(county) {
     status.textContent = periods.length ? "" : "NWS returned no forecast periods.";
   } catch {
     if (request === forecastRequest && state.county === county && !list.childElementCount) {
-      status.textContent = "NWS forecast text unavailable. Use Refresh to try again.";
+      status.textContent = "NWS forecast unavailable. Use Refresh to try again.";
     }
   }
 }
